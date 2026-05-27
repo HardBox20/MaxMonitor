@@ -111,17 +111,23 @@ def check_chat_list(page):
 def read_latest_message(page, chat_name):
     items = page.locator("div.item").all()
 
-    for item in reversed(items):
+    new_messages = []
+
+    # Берём последние 10 сообщений и ищем новые
+    for item in items[-10:]:
         data = get_message_data(item, chat_name)
 
         if not data:
             continue
 
         if data["fingerprint"] in seen:
-            return
+            continue
 
         seen.add(data["fingerprint"])
+        new_messages.append(data)
 
+    # Отправляем в нормальном порядке: старое → новое
+    for data in new_messages:
         if data["text"]:
             send_text(
                 f"📨 MAX\n"
@@ -136,27 +142,32 @@ def read_latest_message(page, chat_name):
                 caption=f"📨 MAX\n💬 Чат: {data['chat']}\n🕒 {data['time']}"
             )
 
-        return
-    
-    for sticker in data["stickers"]:
-        try:
-            path = f"/tmp/sticker_{int(time.time() * 1000)}.png"
-            sticker.screenshot(path=path)
+        for sticker in data.get("stickers", []):
+            try:
+                path = f"/tmp/sticker_{int(time.time() * 1000)}.png"
 
-            with open(path, "rb") as file:
-                requests.post(
-                    f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
-                    data={
-                        "chat_id": CHAT_ID,
-                        "caption": f"📨 MAX\n💬 Чат: {data['chat']}\n🕒 {data['time']}\n🧩 Стикер"
-                    },
-                    files={
-                        "photo": file
-                    }
-                )
+                time.sleep(0.3)
+                sticker.screenshot(path=path)
 
-        except Exception as e:
-            print("Ошибка отправки стикера:", e)
+                with open(path, "rb") as file:
+                    requests.post(
+                        f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
+                        data={
+                            "chat_id": CHAT_ID,
+                            "caption": (
+                                f"📨 MAX\n"
+                                f"💬 Чат: {data['chat']}\n"
+                                f"🕒 {data['time']}\n"
+                                f"🧩 Стикер"
+                            )
+                        },
+                        files={
+                            "photo": file
+                        }
+                    )
+
+            except Exception as e:
+                print("Ошибка отправки стикера:", e)
 
 def get_message_data(item, chat_name):
     variant_el = item.locator("[data-bubbles-variant]").first
