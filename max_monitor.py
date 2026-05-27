@@ -403,6 +403,29 @@ with sync_playwright() as p:
     page = context.new_page()
     page.goto("https://web.max.ru")
 
+    print("Инициализация: запоминаю текущие сообщения...")
+
+    for chat_name in TARGET_CHATS:
+        chat = page.locator("span.name").filter(has_text=chat_name).first
+
+        if chat.count() == 0:
+            continue
+
+        chat.click()
+        time.sleep(1.5)
+
+        items = page.locator("div.item").all()
+
+        for item in items[-20:]:
+            data = get_message_data(item, chat_name)
+
+            if data:
+                seen.add(data["fingerprint"])
+
+        go_home(page)
+
+    print("Готово. Старые сообщения не отправляю.")
+
     while True:
         try:
             handle_telegram_commands(page)
