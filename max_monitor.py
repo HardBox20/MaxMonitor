@@ -6,6 +6,7 @@ import requests
 import time
 import json
 import threading
+import tempfile
 
 load_dotenv()
 
@@ -136,6 +137,26 @@ def read_latest_message(page, chat_name):
             )
 
         return
+    
+    for sticker in data["stickers"]:
+        try:
+            path = f"/tmp/sticker_{int(time.time() * 1000)}.png"
+            sticker.screenshot(path=path)
+
+            with open(path, "rb") as file:
+                requests.post(
+                    f"https://api.telegram.org/bot{TOKEN}/sendPhoto",
+                    data={
+                        "chat_id": CHAT_ID,
+                        "caption": f"📨 MAX\n💬 Чат: {data['chat']}\n🕒 {data['time']}\n🧩 Стикер"
+                    },
+                    files={
+                        "photo": file
+                    }
+                )
+
+        except Exception as e:
+            print("Ошибка отправки стикера:", e)
 
 def get_message_data(item, chat_name):
     variant_el = item.locator("[data-bubbles-variant]").first
@@ -168,6 +189,14 @@ def get_message_data(item, chat_name):
         except:
             pass
 
+    stickers = []
+
+    for canvas in item.locator("div.emojis canvas").all():
+        try:
+            stickers.append(canvas)
+        except:
+            pass
+
     time_text = ""
 
     meta = item.locator("span.meta").first
@@ -177,10 +206,10 @@ def get_message_data(item, chat_name):
         except:
             pass
 
-    if not text and not images:
+    if not text and not images and not stickers:
         return None
 
-    fingerprint = f"{chat_name}|{time_text}|{text.strip()}|{'|'.join(images)}"
+    fingerprint = f"{chat_name}|{time_text}|{text.strip()}|{'|'.join(images)}|stickers:{len(stickers)}"
 
     return {
         "chat": chat_name,
@@ -188,6 +217,7 @@ def get_message_data(item, chat_name):
         "text": text.strip(),
         "images": images,
         "fingerprint": fingerprint,
+        "stickers": stickers,
     }
 
 def send_to_max(page, chat_name, text):
